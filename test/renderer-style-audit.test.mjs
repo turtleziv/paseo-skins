@@ -46,9 +46,9 @@ test("renderer style audit covers every supported application surface exactly on
   const pageLabels = RENDERER_STYLE_AUDIT_PAGE_PLAN.map(({ label }) => label);
   const hoverLabels = RENDERER_STYLE_AUDIT_HOVER_PLAN.map(({ label }) => label);
 
-  assert.equal(pageLabels.length, 21);
+  assert.equal(pageLabels.length, 22);
   assert.equal(new Set(pageLabels).size, pageLabels.length);
-  assert.deepEqual(pageLabels.slice(0, 3), ["settings:通用", "settings:外观", "settings:编辑器"]);
+  assert.deepEqual(pageLabels.slice(0, 3), ["settings:通用", "settings:主机", "settings:外观"]);
   assert.deepEqual(pageLabels.slice(-3), ["workspace", "history", "schedules"]);
   assert.deepEqual(hoverLabels, [
     "sidebar:new-workspace",
@@ -57,6 +57,42 @@ test("renderer style audit covers every supported application surface exactly on
     "sidebar:workspace-row",
     "settings:navigation",
   ]);
+});
+
+test("renderer audit settings pages follow the Paseo 0.17.6 settings sections", () => {
+  // Paseo 0.17.6 (#10933): SETTINGS_SECTION_SLUGS and HOST_SECTION_SLUGS in
+  // packages/app/src/utils/host-routes.ts. Legacy slugs only redirect, so
+  // auditing them would audit a different page under the old name.
+  const applicationPaths = RENDERER_STYLE_AUDIT_PAGE_PLAN
+    .filter(({ kind }) => kind === "application-setting")
+    .map(({ path }) => path);
+  assert.deepEqual(applicationPaths, [
+    "/settings/general",
+    "/settings/hosts",
+    "/settings/appearance",
+    "/settings/sidebar",
+    "/settings/chat",
+    "/settings/shortcuts",
+    "/settings/notifications",
+    "/settings/about",
+  ]);
+  const hostPages = RENDERER_STYLE_AUDIT_PAGE_PLAN.filter(({ kind }) => kind === "host-setting");
+  assert.deepEqual(hostPages.map(({ pathSuffix }) => pathSuffix), [
+    "providers",
+    "agent-profiles",
+    "tools",
+    "projects",
+    "workspaces",
+    "voice",
+    "usage",
+    "terminals",
+    "plugins",
+    "devices",
+    "daemon",
+  ]);
+  for (const page of hostPages) {
+    assert.equal(page.testIdentifier, `settings-host-section-${page.pathSuffix}`);
+  }
 });
 
 test("renderer audit reaches General in an English settings sidebar", async () => {
@@ -497,7 +533,7 @@ test("renderer style audit report passes complete clean coverage", () => {
   });
 
   assert.equal(report.pass, true);
-  assert.equal(report.pageCount, 21);
+  assert.equal(report.pageCount, 22);
   assert.equal(report.hoverCheckCount, 5);
   assert.equal(report.restoredSidebarScrollTop, 240);
   assert.deepEqual(report.failures, []);

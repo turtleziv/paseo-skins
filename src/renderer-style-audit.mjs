@@ -6,29 +6,34 @@ import {
   buildStageBlackGoldVerificationSource,
 } from "./stage-black-gold-skin.mjs";
 
+// Paseo 0.17.6 (#10933) settings sections, in sidebar order: SETTINGS_SECTION_SLUGS and
+// HOST_SECTION_SLUGS in packages/app/src/utils/host-routes.ts, zh-CN labels from
+// settings.sections / settings.hostSections. Older slugs (editor, integrations, permissions,
+// diagnostics, host, connections, pair-device, agents) only redirect, so they are not listed.
 const APPLICATION_SECTION_DEFINITIONS = [
   ["settings:通用", "通用", "/settings/general"],
+  ["settings:主机", "主机", "/settings/hosts"],
   ["settings:外观", "外观", "/settings/appearance"],
-  ["settings:编辑器", "编辑器", "/settings/editor"],
+  ["settings:侧边栏", "侧边栏", "/settings/sidebar"],
+  ["settings:聊天与面板", "聊天与面板", "/settings/chat"],
   ["settings:快捷键", "快捷键", "/settings/shortcuts"],
-  ["settings:集成", "集成", "/settings/integrations"],
   ["settings:通知", "通知", "/settings/notifications"],
-  ["settings:权限", "权限", "/settings/permissions"],
-  ["settings:诊断", "诊断", "/settings/diagnostics"],
   ["settings:关于", "关于", "/settings/about"],
 ];
 
 const HOST_SECTION_DEFINITIONS = [
-  ["host:概览", "settings-host-section-host", "host"],
-  ["host:项目", "settings-host-section-projects", "projects"],
-  ["host:连接", "settings-host-section-connections", "connections"],
-  ["host:配对设备", "settings-host-section-pair-device", "pair-device"],
-  ["host:Agents", "settings-host-section-agents", "agents"],
-  ["host:Workspaces", "settings-host-section-workspaces", "workspaces"],
-  ["host:Providers", "settings-host-section-providers", "providers"],
-  ["host:使用情况", "settings-host-section-usage", "usage"],
-  ["host:Terminals", "settings-host-section-terminals", "terminals"],
-];
+  ["host:Providers", "providers"],
+  ["host:智能体配置文件", "agent-profiles"],
+  ["host:工具与提示词", "tools"],
+  ["host:项目", "projects"],
+  ["host:Workspaces", "workspaces"],
+  ["host:语音", "voice"],
+  ["host:使用情况", "usage"],
+  ["host:Terminals", "terminals"],
+  ["host:插件", "plugins"],
+  ["host:设备", "devices"],
+  ["host:守护进程", "daemon"],
+].map(([label, pathSuffix]) => [label, `settings-host-section-${pathSuffix}`, pathSuffix]);
 
 export const RENDERER_STYLE_AUDIT_PAGE_PLAN = Object.freeze([
   ...APPLICATION_SECTION_DEFINITIONS.map(([label, text, path]) =>
