@@ -43,7 +43,7 @@ npm.cmd run audit:renderer -- --cold-inject --theme .\assets\stage-black-gold.th
 命令会执行以下操作：
 
 - 保存当前路径和 workspace 列表滚动位置。
-- 安全访问应用设置 9 项、主机设置 9 项、workspace、历史和计划，共 21 类页面。
+- 安全访问应用设置 8 项、主机设置 11 项、workspace、历史和计划，共 22 类页面（Paseo 0.17.6 起的设置分区）。
 - 从真实文字节点读取颜色，并与交互祖先的最终填充背景计算 WCAG 对比度。
 - 检查 5 类 hover：新建工作区、历史、计划、workspace 行和设置导航。
 - 检查 hover 是否真正进入、能否移出、颜色是否可见，以及是否留下永久内联背景。

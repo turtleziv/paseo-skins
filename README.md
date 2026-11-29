@@ -122,7 +122,7 @@ npx --yes github:huangguang1999/paseo-skins start \
 | `npm run doctor -- --port 9224` | 只读检查环境、主题资源和可选实时连接 |
 | `npm run verify -- --port 9224` | 验证根节点、主题生命周期和布局安全 |
 | `npm run verify -- --port 9224 --screenshot <绝对路径.jpg>` | 验证并保存当前 renderer 截图；4K 窗口推荐 JPEG |
-| `npm run audit:renderer -- --port 9224` | 开发/发布前巡检 21 类页面、5 类 hover、文字对比度和状态恢复 |
+| `npm run audit:renderer -- --port 9224` | 开发/发布前巡检 22 类页面、5 类 hover、文字对比度和状态恢复 |
 | `npm run list -- --json` | 列出公开目录中的所有 Paseo 主题 |
 | `npm run inspect -- --theme <清单绝对路径>` | 不连接 Paseo，校验并说明本地或远程主题 |
 | `npm run create -- --image <图片绝对路径.webp> --name "山海夜航" --output ./my-theme` | 从一张图自动取色并生成 Theme v2 |
