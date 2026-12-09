@@ -53,6 +53,12 @@ class FakeElement {
     this.children.push(child);
   }
 
+  replaceChildren(...children) {
+    for (const child of this.children) child.parentElement = null;
+    this.children = [];
+    for (const child of children) this.append(child);
+  }
+
   closest(selector) {
     let element = this;
     while (element) {
@@ -69,6 +75,10 @@ class FakeElement {
 
   getAttribute(name) {
     return this.attributes.get(name) ?? null;
+  }
+
+  getAttributeNames() {
+    return [...this.attributes.keys()];
   }
 
   getBoundingClientRect() {
@@ -117,6 +127,14 @@ class FakeElement {
   }
 }
 
+class FakeSvgElement extends FakeElement {}
+
+class FakeHTMLElement {
+  static [Symbol.hasInstance](element) {
+    return element instanceof FakeElement && !(element instanceof FakeSvgElement);
+  }
+}
+
 function createRendererHarness({ flushAnimationFrames = false } = {}) {
   const animationFrames = [];
   let mutationCallback = null;
@@ -135,6 +153,7 @@ function createRendererHarness({ flushAnimationFrames = false } = {}) {
   const document = {
     body: null,
     createElement: (tagName) => new FakeElement(tagName),
+    createElementNS: (_namespace, tagName) => new FakeSvgElement(tagName),
     documentElement,
     getElementById: (identifier) =>
       findById(head, identifier) ?? findById(documentElement, identifier),
@@ -158,7 +177,8 @@ function createRendererHarness({ flushAnimationFrames = false } = {}) {
         getPropertyValue: (property) =>
           element.style.getPropertyValue(property) || element.computedStyle[property] || "rgba(0, 0, 0, 0)",
       }),
-      HTMLElement: FakeElement,
+      HTMLElement: FakeHTMLElement,
+      SVGElement: FakeSvgElement,
       Map,
       MutationObserver: class {
         constructor(callback) { mutationCallback = callback; }
@@ -525,6 +545,17 @@ test("native contrast fixes are dropped when the host theme tokens change", () =
   assert.equal(button.style.getPropertyValue("color"), "");
 });
 
+test("chat find keeps an opaque surface and readable controls on native themes", () => {
+  const harness = createRendererHarness();
+  vm.runInNewContext(buildStageBlackGoldInjectionSource({ theme: createTheme("#f6f6f6") }), harness.context);
+  const style = harness.document.getElementById(STAGE_BLACK_GOLD_STYLE_ID);
+  assert.match(style.textContent, /#better-paseo-find \{[^}]*background: var\(--colors-popover,/);
+  assert.match(style.textContent, /#better-paseo-find \{[^}]*color: var\(--colors-foreground,/);
+  assert.match(style.textContent, /#better-paseo-find input \{[^}]*background: var\(--colors-surface1,/);
+  assert.match(style.textContent, /#better-paseo-find::placeholder \{[^}]*var\(--colors-foreground-muted,/);
+  assert.match(style.textContent, /#better-paseo-find button:hover \{[^}]*var\(--colors-accent,/);
+});
+
 test("early fallback recoloring is removed when native theme tokens mount", () => {
   const harness = createRendererHarness();
   const root = harness.document.documentElement;
@@ -566,6 +597,156 @@ test("native backdrop overrides stay live and are removed on destroy", () => {
   assert.equal(surface.style.getPropertyValue("background-color"), "rgb(0, 0, 0)");
   assert.equal(surface.style.getPropertyPriority("background-color"), "");
   assert.equal(harness.document.getElementById(STAGE_BLACK_GOLD_STYLE_ID), null);
+});
+
+test("model brand icons keep their colors in every scene and restore on destroy", () => {
+  const harness = createRendererHarness();
+  const root = harness.document.documentElement;
+  const agentTab = new FakeElement();
+  agentTab.setAttribute("data-testid", "workspace-tab-agent_123");
+  const kimiIcon = new FakeSvgElement("svg");
+  kimiIcon.style.setProperty("color", "rgb(113, 113, 122)");
+  const kimiPath = new FakeSvgElement("path");
+  kimiPath.setAttribute("d", "M19.514 7.342C19.711 7.862");
+  kimiPath.setAttribute("fill", "currentColor");
+  kimiIcon.append(kimiPath);
+  agentTab.append(kimiIcon);
+  root.append(agentTab);
+
+  const agyIcon = new FakeSvgElement("svg");
+  const agyPath = new FakeSvgElement("path");
+  agyPath.setAttribute("d", "M21.751 22.607c1.34 1.005");
+  agyPath.setAttribute("fill", "currentColor");
+  agyIcon.append(agyPath);
+  agentTab.append(agyIcon);
+
+  const providerRow = new FakeElement();
+  providerRow.setAttribute("data-testid", "model-provider-claude-seed");
+  const fallbackIcon = new FakeSvgElement("svg");
+  fallbackIcon.setAttribute("fill", "none");
+  fallbackIcon.setAttribute("stroke", "#71717a");
+  const fallbackPath = new FakeSvgElement("path");
+  fallbackPath.setAttribute("d", "M12 8V4H8");
+  fallbackPath.setAttribute("stroke", "#71717a");
+  fallbackIcon.append(fallbackPath);
+  providerRow.append(fallbackIcon);
+  root.append(providerRow);
+
+  const settingsRow = new FakeElement();
+  settingsRow.setAttribute("data-testid", "settings-host-section-agents");
+  const settingsIcon = new FakeSvgElement("svg");
+  const settingsPath = new FakeSvgElement("path");
+  settingsPath.setAttribute("d", "M12 8V4H8");
+  settingsIcon.append(settingsPath);
+  settingsRow.append(settingsIcon);
+  root.append(settingsRow);
+
+  vm.runInNewContext(buildStageBlackGoldInjectionSource({ theme: createTheme("#f6f6f6") }), harness.context);
+  harness.flush();
+
+  assert.equal(kimiIcon.style.getPropertyValue("color"), "#7c3aed");
+  assert.equal(kimiIcon.style.getPropertyPriority("color"), "important");
+  assert.equal(agyIcon.style.getPropertyValue("color"), "#3186ff");
+  assert.equal(fallbackIcon.style.getPropertyValue("color"), "#0891b2");
+  assert.equal(fallbackIcon.style.getPropertyValue("stroke"), "#0891b2");
+  assert.equal(fallbackPath.style.getPropertyValue("stroke"), "#0891b2");
+  assert.equal(settingsIcon.style.getPropertyValue("color"), "");
+
+  const codexIcon = new FakeSvgElement("svg");
+  codexIcon.setAttribute("fill", "var(--colors-foreground-muted)");
+  const codexPath = new FakeSvgElement("path");
+  codexPath.setAttribute("d", "M21.55 10.004a5.416");
+  codexIcon.append(codexPath);
+  harness.mutate([{ type: "childList", target: root, addedNodes: [codexIcon] }]);
+  harness.flush();
+  assert.equal(codexIcon.style.getPropertyValue("color"), "#10a37f");
+  assert.equal(codexIcon.style.getPropertyValue("fill"), "#10a37f");
+
+  const traeIcon = new FakeSvgElement("svg");
+  const traePath = new FakeSvgElement("path");
+  traePath.setAttribute("d", "M24 20.541H3.428v-3.426");
+  traeIcon.append(traePath);
+  harness.mutate([{ type: "childList", target: root, addedNodes: [traeIcon] }]);
+  harness.flush();
+  assert.equal(traeIcon.style.getPropertyValue("color"), "#2563eb");
+
+  harness.context.window.__PASEO_STAGE_BLACK_GOLD_SKIN__.destroy();
+  assert.equal(kimiIcon.style.getPropertyValue("color"), "rgb(113, 113, 122)");
+  assert.equal(kimiIcon.style.getPropertyPriority("color"), "");
+  assert.equal(agyIcon.style.getPropertyValue("color"), "");
+  assert.equal(fallbackIcon.style.getPropertyValue("color"), "");
+  assert.equal(fallbackIcon.style.getPropertyValue("stroke"), "");
+  assert.equal(fallbackPath.style.getPropertyValue("stroke"), "");
+  assert.equal(codexIcon.style.getPropertyValue("color"), "");
+  assert.equal(codexIcon.style.getPropertyValue("fill"), "");
+  assert.equal(codexIcon.getAttribute("fill"), "var(--colors-foreground-muted)");
+  assert.equal(traeIcon.style.getPropertyValue("color"), "");
+});
+
+test("Seed and DeepSeek fallback icons use brand artwork and restore on destroy", () => {
+  const harness = createRendererHarness();
+  const root = harness.document.documentElement;
+  const createFallbackIcon = () => {
+    const icon = new FakeSvgElement("svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "#71717a");
+    const path = new FakeSvgElement("path");
+    path.setAttribute("d", "M12 8V4H8");
+    path.setAttribute("stroke", "#71717a");
+    icon.append(path);
+    return { icon, path };
+  };
+
+  const seedRow = new FakeElement();
+  seedRow.setAttribute("data-testid", "model-provider-seed");
+  const { icon: seedIcon, path: seedPath } = createFallbackIcon();
+  seedRow.append(seedIcon);
+  root.append(seedRow);
+
+  const deepSeekRow = new FakeElement();
+  deepSeekRow.setAttribute("data-testid", "model-row-deepseek-superrelay/ark/deepseek-v4");
+  const { icon: deepSeekIcon, path: deepSeekPath } = createFallbackIcon();
+  deepSeekIcon.style.setProperty("stroke", "rgb(113, 113, 122)");
+  deepSeekRow.append(deepSeekIcon);
+  root.append(deepSeekRow);
+
+  vm.runInNewContext(buildStageBlackGoldInjectionSource(), harness.context);
+  harness.flush();
+
+  assert.equal(seedIcon.children.length, 4);
+  assert.deepEqual(
+    seedIcon.children.map((path) => path.getAttribute("fill")),
+    ["#1E37FC", "#37E1BE", "#A569FF", "#1E37FC"],
+  );
+  assert.match(seedIcon.children[0].getAttribute("d"), /^M5\.31 15\.756/);
+  assert.equal(seedIcon.getAttribute("fill"), null);
+  assert.equal(seedIcon.getAttribute("stroke"), null);
+
+  assert.equal(deepSeekIcon.children.length, 1);
+  assert.match(deepSeekIcon.children[0].getAttribute("d"), /^M23\.748 4\.482/);
+  assert.equal(deepSeekIcon.children[0].getAttribute("fill"), "#4D6BFE");
+  assert.equal(deepSeekIcon.getAttribute("stroke"), null);
+  assert.equal(deepSeekIcon.style.getPropertyValue("stroke"), "");
+
+  vm.runInNewContext(
+    buildStageBlackGoldInjectionSource({
+      theme: { ...createTheme("#123456"), id: "alternate-theme" },
+    }),
+    harness.context,
+  );
+  harness.flush();
+  assert.equal(seedIcon.children.length, 4);
+  assert.equal(deepSeekIcon.children.length, 1);
+
+  harness.context.window.__PASEO_STAGE_BLACK_GOLD_SKIN__.destroy();
+  assert.equal(seedIcon.children[0], seedPath);
+  assert.equal(seedIcon.getAttribute("fill"), "none");
+  assert.equal(seedIcon.getAttribute("stroke"), "#71717a");
+  assert.equal(deepSeekIcon.children[0], deepSeekPath);
+  assert.equal(deepSeekIcon.getAttribute("fill"), "none");
+  assert.equal(deepSeekIcon.getAttribute("stroke"), "#71717a");
+  assert.equal(deepSeekIcon.style.getPropertyValue("stroke"), "rgb(113, 113, 122)");
 });
 
 test("stage black gold verification checks renderer safety and theme identity", () => {
